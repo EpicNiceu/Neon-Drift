@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Drift</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050510;
+      color: #e0f7ff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 0.3em;
+      color: #00f0ff;
+      text-shadow: 0 0 12px #00f0ff, 0 0 28px #ff00cc;
+      margin-bottom: 10px;
+    }
+    #hud {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 10px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+    }
+    #hud span { color: #ff2a85; text-shadow: 0 0 8px #ff2a85; }
+    canvas {
+      border: 2px solid #00f0ff;
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.45), inset 0 0 20px rgba(255, 0, 204, 0.25);
+      background: #08081a;
+      max-width: 95vw;
+    }
+    #controls {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #9be8ff;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <h1>NEON DRIFT</h1>
+  <div id="hud">
+    <div>SCORE: <span id="score">0</span></div>
+    <div>SPEED: <span id="speed">0</span> KM/H</div>
+    <div>BEST: <span id="best">0</span></div>
+  </div>
+  <canvas id="game" width="460" height="680"></canvas>
+  <div id="controls">Use ← → or A / D to steer • ↑ / ↓ or W / S to accelerate / brake • Space to restart</div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const speedEl = document.getElementById('speed');
+    const bestEl = document.getElementById('best');
+
+    const ROAD_X = 60;
+    const ROAD_W = canvas.width - 120;
+    const LANE_W = ROAD_W / 3;
+
+    let bestScore = Number(localStorage.getItem('neonDriftBest') || 0);
+    bestEl.textContent = bestScore;
+
+    let player, enemies, particles, score, speed, roadOffset, spawnTimer, gameOver, keys;
+
+    function resetGame() {
+      player = { x: canvas.width / 2 - 22, y: canvas.height - 120, w: 44, h: 78, vx: 0 };
+      enemies = [];
+      particles = [];
+      score = 0;
+      speed = 6;
+      roadOffset = 0;
+      spawnTimer = 0;
+      gameOver = false;
+      keys = {};
+    }
+
+    function spawnEnemy() {
+      const lane = Math.floor(Math.random() * 3);
+      const x = ROAD_X + lane * LANE_W + (LANE_W - 44) / 2;
+      const colors = ['#ff2a85', '#b026ff', '#ff9900', '#00ff9d'];
+      enemies.push({
+        x,
+        y: -90,
+        w: 44,
+        h: 78,
+        speed: speed * (0.45 + Math.random() * 0.25),
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+
+    function addParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 7,
+          vy: (Math.random() - 0.5) * 7,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function drawCar(x, y, w, h, color, isPlayer = false) {
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#0d0d22';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Windshield
+      ctx.fillStyle = isPlayer ? 'rgba(0,240,255,0.4)' : 'rgba(255,42,133,0.35)';
+      ctx.fillRect(x + 8, y + (isPlayer ? 16 : 42), w - 16, 18);
+
+      // Headlights / Taillights
+      ctx.fillStyle = isPlayer ? '#00f0ff' : '#ffea00';
+      ctx.fillRect(x + 6, isPlayer ? y + 2 : y + h - 6, 10, 4);
+      ctx.fillRect(x + w - 16, isPlayer ? y + 2 : y + h - 6, 10, 4);
+      ctx.restore();
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      if (keys['ArrowLeft'] || keys['…
